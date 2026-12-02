@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { toast } from "sonner";
-import { createWorkshopRegistration, getDashboardData, type VenueRecord } from "@backend";
+import { createWorkshopRegistration, getPublicVenues, type VenueRecord } from "@backend";
 import { Eyebrow } from "@/components/candle-sections";
 import { useRegistration } from "@/components/registration-context";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,13 @@ import {
   workshop,
 } from "@/lib/workshop";
 
-const initialQuickForm: QuickRegistration = { name: "", contact: "", email: "", venue: "", timeSlot: "" };
+const initialQuickForm: QuickRegistration = {
+  name: "",
+  contact: "",
+  email: "",
+  venue: "",
+  timeSlot: "",
+};
 
 export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: VenueRecord[] }) {
   const { saveRegistration } = useRegistration();
@@ -24,6 +30,7 @@ export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: V
   const [form, setForm] = useState<QuickRegistration>(initialQuickForm);
   const [errors, setErrors] = useState<Partial<Record<keyof QuickRegistration, string>>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (initialVenues.length > 0) {
@@ -32,39 +39,27 @@ export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: V
   }, [initialVenues]);
 
   useEffect(() => {
+    // Re-fetch when the tab regains focus so venue/slot changes made by the studio show up.
     const syncVenues = () => {
-      getDashboardData()
-        .then(data => {
-          if (data.venues.length > 0) {
-            setVenues(data.venues);
-            return;
-          }
-          const cached = window.localStorage.getItem("tcj-venues");
-          if (cached) setVenues(JSON.parse(cached) as VenueRecord[]);
-        })
+      getPublicVenues()
+        .then(setVenues)
         .catch(() => {
-          try {
-            const cached = window.localStorage.getItem("tcj-venues");
-            if (cached) setVenues(JSON.parse(cached) as VenueRecord[]);
-          } catch {
-            // ignore storage errors
-          }
+          // Keep the venues already on screen if the refresh fails.
         });
     };
-    syncVenues();
     window.addEventListener("focus", syncVenues);
-    window.addEventListener("storage", syncVenues);
-    return () => {
-      window.removeEventListener("focus", syncVenues);
-      window.removeEventListener("storage", syncVenues);
-    };
+    return () => window.removeEventListener("focus", syncVenues);
   }, []);
 
-  const selectedVenue = venues.find(v => v.id === form.venue);
+  const selectedVenue = venues.find((v) => v.id === form.venue);
 
   function updateField(key: keyof QuickRegistration, value: string) {
-    setForm(prev => (key === "venue" ? { ...prev, venue: value, timeSlot: "" } : { ...prev, [key]: value }));
-    setErrors(prev => (key === "venue" ? { ...prev, venue: "", timeSlot: "" } : { ...prev, [key]: "" }));
+    setForm((prev) =>
+      key === "venue" ? { ...prev, venue: value, timeSlot: "" } : { ...prev, [key]: value },
+    );
+    setErrors((prev) =>
+      key === "venue" ? { ...prev, venue: "", timeSlot: "" } : { ...prev, [key]: "" },
+    );
     setSubmitted(false);
   }
 
@@ -76,24 +71,40 @@ export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: V
       toast.error("Please fill in all required registration details.");
       return;
     }
+    if (submitting) return;
+    setSubmitting(true);
     try {
-      await createWorkshopRegistration({ data: form });
+      const saved = await createWorkshopRegistration({ data: form });
       saveRegistration({
         ...initialRegistration,
         name: form.name.trim(),
         email: form.email.trim(),
         mobile: form.contact.trim(),
-        city: selectedVenue ? `${selectedVenue.name}${selectedVenue.location ? `, ${selectedVenue.location}` : ""}` : form.venue,
+        city: selectedVenue
+          ? `${selectedVenue.name}${selectedVenue.location ? `, ${selectedVenue.location}` : ""}`
+          : saved.venueName,
         address: form.timeSlot,
-        date: selectedVenue?.date || workshop.date,
+        date: saved.date || workshop.date,
         participants: "1",
         agreed: true,
+        fee: saved.amount,
+        referenceId: saved.id,
       });
       setSubmitted(true);
-      toast.success("Registration saved. Continuing to payment…");
+      toast.success("Details sent to the studio. Continuing to the payment demo…");
       await navigate({ to: "/payment" });
-    } catch {
-      toast.error("Could not submit registration. Please try again.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not submit registration. Please try again.",
+      );
+      // The venue list may be stale (e.g. a slot was removed), so refresh it.
+      getPublicVenues()
+        .then(setVenues)
+        .catch(() => {});
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -106,12 +117,13 @@ export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: V
               <Eyebrow>RESERVE YOUR SPOT</Eyebrow>
               <h2 className="hive-section-title plum">register for the workshop</h2>
               <p>
-                Pick your preferred studio location to view its available time slots and session details. All
-                materials are included.
+                Pick your preferred studio location to view its available time slots and session
+                details. All materials are included.
               </p>
               <div className="demo-note">
-                This is a static demo form. Details are stored only in this browser tab and do not create a real
-                booking or payment.
+                Your name, contact number, email, venue and time slot are sent to THE CANDLE JAR
+                studio team so they can contact you. Submitting does not reserve a seat, and no
+                payment is taken on this website.
               </div>
             </div>
 
@@ -124,7 +136,7 @@ export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: V
                     type="text"
                     placeholder="Your name"
                     value={form.name}
-                    onChange={e => updateField("name", e.target.value)}
+                    onChange={(e) => updateField("name", e.target.value)}
                     aria-invalid={Boolean(errors.name)}
                   />
                   {errors.name && <span className="field-error">{errors.name}</span>}
@@ -136,7 +148,7 @@ export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: V
                     type="tel"
                     placeholder="10-digit mobile"
                     value={form.contact}
-                    onChange={e => updateField("contact", e.target.value)}
+                    onChange={(e) => updateField("contact", e.target.value)}
                     aria-invalid={Boolean(errors.contact)}
                   />
                   {errors.contact && <span className="field-error">{errors.contact}</span>}
@@ -148,7 +160,7 @@ export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: V
                     type="email"
                     placeholder="you@example.com"
                     value={form.email}
-                    onChange={e => updateField("email", e.target.value)}
+                    onChange={(e) => updateField("email", e.target.value)}
                     aria-invalid={Boolean(errors.email)}
                   />
                   {errors.email && <span className="field-error">{errors.email}</span>}
@@ -158,13 +170,14 @@ export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: V
                   <select
                     id="qr-venue"
                     value={form.venue}
-                    onChange={e => updateField("venue", e.target.value)}
+                    onChange={(e) => updateField("venue", e.target.value)}
                     aria-invalid={Boolean(errors.venue)}
                   >
                     <option value="">Select a venue location</option>
-                    {venues.map(venue => (
+                    {venues.map((venue) => (
                       <option key={venue.id} value={venue.id}>
-                        {venue.name}{venue.location ? ` · ${venue.location}` : ""}
+                        {venue.name}
+                        {venue.location ? ` · ${venue.location}` : ""}
                       </option>
                     ))}
                   </select>
@@ -179,7 +192,7 @@ export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: V
                       {selectedVenue.amount ? ` · ${money(selectedVenue.amount)}` : ""} *
                     </label>
                     <div className="slot-options">
-                      {selectedVenue.slots.map(slot => (
+                      {selectedVenue.slots.map((slot) => (
                         <Button
                           key={slot}
                           type="button"
@@ -200,12 +213,18 @@ export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: V
               </div>
 
               <div className="mt-5 flex flex-wrap items-center gap-3">
-                <Button type="submit" variant="candle" size="editorial" className="rounded-full">
-                  Submit Registration <ArrowRight size={15} />
+                <Button
+                  type="submit"
+                  variant="candle"
+                  size="editorial"
+                  className="rounded-full"
+                  disabled={submitting}
+                >
+                  {submitting ? "Sending…" : "Submit Registration"} <ArrowRight size={15} />
                 </Button>
                 {submitted && selectedVenue && (
                   <span className="text-xs text-sage-dark font-medium">
-                    Demo details saved for {selectedVenue.name} ({form.timeSlot}).
+                    Details sent for {selectedVenue.name} ({form.timeSlot}).
                   </span>
                 )}
               </div>

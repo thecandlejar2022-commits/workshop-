@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useRegistration } from "@/components/registration-context";
 import { RegistrationSteps } from "@/components/workshop-summary";
 import { images } from "@/lib/candle-images";
-import { workshop, money, prettyDate, totalPrice, pageHead } from "@/lib/workshop";
+import { workshop, money, prettyDate, totalPrice, registrationFee, pageHead } from "@/lib/workshop";
 export const Route = createFileRoute("/registration-success")({ head: () => pageHead("Workshop Demo Confirmation", "View and download your candle workshop demo details. No payment or actual booking has been made."), component: Success });
 function Success() {
   const { session, ready } = useRegistration();
@@ -15,7 +15,7 @@ function Success() {
     if (!data || !result) return;
     const { jsPDF } = await import("jspdf"); const doc = new jsPDF();
     doc.setFontSize(24); doc.text("THE CANDLE JAR", 20, 28); doc.setFontSize(12); doc.text("Workshop demo registration details", 20, 40);
-    const lines = [`Registration ID: ${result.id}`, `Participant: ${data.name}`, `Email: ${data.email}`, `Mobile: ${data.mobile}`, `Workshop: ${workshop.name}`, `Date: ${prettyDate(data.date)} (sample)`, `Participants: ${data.participants}`, `Sample total: INR ${totalPrice(Number(data.participants))}`, "Payment status: Demo only - NOT PAID", "Amount paid: INR 0", "This document is not a booking confirmation or payment receipt."];
+    const lines = [`Registration ID: ${result.id}`, `Participant: ${data.name}`, `Email: ${data.email}`, `Mobile: ${data.mobile}`, `Workshop: ${workshop.name}`, `Date: ${prettyDate(data.date)} (sample)`, `Participants: ${data.participants}`, `Sample total: INR ${totalPrice(Number(data.participants), registrationFee(data))}`, "Payment status: Demo only - NOT PAID", "Amount paid: INR 0", "This document is not a booking confirmation or payment receipt."];
     let y = 60; for (const line of lines) { const wrapped = doc.splitTextToSize(line, 170) as string[]; doc.text(wrapped, 20, y); y += wrapped.length * 7 + 5; } doc.save(`${result.id}.pdf`);
   }
   return (
@@ -59,7 +59,7 @@ function Success() {
                 ["Participant", data.name],
                 ["Workshop date", `${prettyDate(data.date)} (sample)`],
                 ["Payment status", "Demo only · Not paid"],
-                ["Sample total", money(totalPrice(Number(data.participants)))],
+                ["Sample total", money(totalPrice(Number(data.participants), registrationFee(data)))],
                 ["Amount paid", money(result.amountPaid)],
               ].map(([label, value]) => (
                 <div className="summary-row" key={label}>

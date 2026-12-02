@@ -1,7 +1,16 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import serverEntry from "../dist/server/server.js";
+// Load .env (if present) before the app starts. Real environment variables win.
+if (fs.existsSync(".env") && typeof process.loadEnvFile === "function") {
+  try {
+    process.loadEnvFile(".env");
+  } catch (err) {
+    console.warn("Could not read .env:", err);
+  }
+}
+
+const { default: serverEntry } = await import("../dist/server/server.js");
 
 const PORT = Number(process.env.PORT || 3000);
 const CLIENT_DIR = path.resolve(process.cwd(), "dist", "client");
@@ -25,7 +34,11 @@ const server = http.createServer(async (req, res) => {
     const urlPath = (req.url || "/").split("?")[0];
     if (urlPath && urlPath !== "/") {
       const candidate = path.normalize(path.join(CLIENT_DIR, urlPath));
-      if (candidate.startsWith(CLIENT_DIR) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      if (
+        candidate.startsWith(CLIENT_DIR) &&
+        fs.existsSync(candidate) &&
+        fs.statSync(candidate).isFile()
+      ) {
         const ext = path.extname(candidate).toLowerCase();
         res.writeHead(200, { "content-type": MIME_TYPES[ext] || "application/octet-stream" });
         fs.createReadStream(candidate).pipe(res);
@@ -39,7 +52,10 @@ const server = http.createServer(async (req, res) => {
 
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
-    const body = chunks.length > 0 && req.method !== "GET" && req.method !== "HEAD" ? Buffer.concat(chunks) : undefined;
+    const body =
+      chunks.length > 0 && req.method !== "GET" && req.method !== "HEAD"
+        ? Buffer.concat(chunks)
+        : undefined;
 
     const webRequest = new Request(fullUrl, {
       method: req.method || "GET",

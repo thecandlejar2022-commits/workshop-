@@ -33,3 +33,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# SQLite database (contains registrant personal data)
+backend/*.db
+backend/*.db.*.tmp

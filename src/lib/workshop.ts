@@ -7,7 +7,6 @@ export const workshop = {
   venue: "Venue to be announced",
   sample: true,
 };
-export const workshopVenues: readonly { id: string; name: string; slots: readonly string[] }[] = [];
 export type QuickRegistration = { name: string; contact: string; email: string; venue: string; timeSlot: string };
 export function validateQuickRegistration(data: QuickRegistration): Partial<Record<keyof QuickRegistration, string>> {
   const errors: Partial<Record<keyof QuickRegistration, string>> = {};
@@ -22,8 +21,12 @@ export const money = (value: number) => new Intl.NumberFormat("en-IN", { style: 
 export const prettyDate = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
 export type Registration = {
   name: string; email: string; mobile: string; whatsapp: string; age: string; gender: string; city: string; address: string; date: string; participants: string; experience: string; requirements: string; source: string; agreed: boolean;
+  /** Per-person fee for the chosen session: the venue amount, or the default workshop fee. */
+  fee: number;
+  /** Server registration ID when the details were sent to the studio (quick registration); empty otherwise. */
+  referenceId: string;
 };
-export const initialRegistration: Registration = { name: "", email: "", mobile: "", whatsapp: "", age: "", gender: "", city: "", address: "", date: "", participants: "1", experience: "Beginner", requirements: "", source: "", agreed: false };
+export const initialRegistration: Registration = { name: "", email: "", mobile: "", whatsapp: "", age: "", gender: "", city: "", address: "", date: "", participants: "1", experience: "Beginner", requirements: "", source: "", agreed: false, fee: workshop.fee, referenceId: "" };
 export function validateRegistration(data: Registration): Partial<Record<keyof Registration, string>> {
   const errors: Partial<Record<keyof Registration, string>> = {};
   if (!data.name.trim()) errors.name = "Please enter your full name.";
@@ -38,28 +41,26 @@ export function validateRegistration(data: Registration): Partial<Record<keyof R
   return errors;
 }
 export const totalPrice = (participants: number, fee = workshop.fee) => Number.isInteger(participants) && participants > 0 ? participants * fee : 0;
-export type UpiApp = "PhonePe" | "Google Pay" | "Paytm";
-export function upiDeepLink(app: UpiApp, amount: number, note = workshop.name): string {
-  const vpa = (import.meta.env["VITE_UPI_VPA"] as string | undefined) || "thecandlejar@upi";
-  const params = new URLSearchParams({
-    pa: vpa,
-    pn: "THE CANDLE JAR",
-    am: String(amount),
-    cu: "INR",
-    tn: note,
-  }).toString();
-  if (app === "PhonePe") return `phonepe://pay?${params}`;
-  if (app === "Google Pay") return `tez://upi/pay?${params}`;
-  return `paytmmp://pay?${params}`;
+/** Per-person fee for a stored registration; tab sessions saved before the fee field existed fall back to the default. */
+export const registrationFee = (data: Partial<Pick<Registration, "fee">>) => (Number(data.fee) > 0 ? Number(data.fee) : workshop.fee);
+/** The studio runs in India, so dates are computed in IST regardless of the server's timezone. */
+export const STUDIO_TIME_ZONE = "Asia/Kolkata";
+export function todayIso(date = new Date()): string {
+  return date.toLocaleDateString("en-CA", { timeZone: STUDIO_TIME_ZONE });
 }
 export function todayDateStamp(date = new Date()): string {
-  return date.toLocaleDateString("en-CA").replace(/-/g, "");
+  return todayIso(date).replace(/-/g, "");
 }
 export function formatRegistrationId(sequence: number, date = new Date()): string {
   return `CJ${todayDateStamp(date)}${String(Math.max(1, sequence)).padStart(3, "0")}`;
 }
 export type DemoResult = { id: string; status: "demo-success"; amountPaid: 0 };
-export function createDemoResult(): DemoResult {
+/**
+ * Uses the server registration ID when the studio has a record of this registration;
+ * otherwise a clearly-labelled DEMO ID so it can never be mistaken for a real booking reference.
+ */
+export function createDemoResult(referenceId?: string): DemoResult {
+  if (referenceId) return { id: referenceId, status: "demo-success", amountPaid: 0 };
   const stamp = todayDateStamp();
   let nextSeq = 1;
   if (typeof window !== "undefined") {
@@ -71,6 +72,6 @@ export function createDemoResult(): DemoResult {
       nextSeq = 1;
     }
   }
-  return { id: formatRegistrationId(nextSeq), status: "demo-success", amountPaid: 0 };
+  return { id: `DEMO-TCJ-${stamp}-${String(nextSeq).padStart(3, "0")}`, status: "demo-success", amountPaid: 0 };
 }
 export const pageHead = (title: string, description: string) => ({ meta: [{ title: `${title} | THE CANDLE JAR` }, { name: "description", content: description }, { property: "og:title", content: `${title} | THE CANDLE JAR` }, { property: "og:description", content: description }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] });

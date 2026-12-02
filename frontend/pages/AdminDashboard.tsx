@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -8,6 +8,7 @@ import {
   Clock3,
   IndianRupee,
   LayoutDashboard,
+  LogOut,
   MapPin,
   Pencil,
   Plus,
@@ -24,6 +25,7 @@ import {
   type RegistrationStatus,
   type VenueRecord,
   addVenue,
+  adminLogout,
   addVenueTimeSlot,
   deleteRegistration,
   deleteVenue,
@@ -33,13 +35,25 @@ import {
   updateVenue,
 } from "@backend";
 import { Button } from "@/components/ui/button";
-import { money, prettyDate, workshop } from "@/lib/workshop";
+import { money, prettyDate, todayIso, workshop } from "@/lib/workshop";
 
 type AdminDashboardProps = {
   initialRegistrations: AdminRegistrationRecord[];
   initialVenues: VenueRecord[];
   workshopFee: number;
 };
+
+function withErrorToast<A extends unknown[]>(fn: (...args: A) => Promise<void>) {
+  return (...args: A) => {
+    void fn(...args).catch((error: unknown) => {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : "Something went wrong. Please try again.",
+      );
+    });
+  };
+}
 
 type PortalTab = "overview" | "registrations" | "venues";
 
@@ -56,8 +70,10 @@ export function AdminDashboard({
   initialVenues,
   workshopFee,
 }: AdminDashboardProps) {
+  const router = useRouter();
   const [tab, setTab] = useState<PortalTab>("overview");
-  const [registrations, setRegistrations] = useState<AdminRegistrationRecord[]>(initialRegistrations);
+  const [registrations, setRegistrations] =
+    useState<AdminRegistrationRecord[]>(initialRegistrations);
   const [venues, setVenues] = useState<VenueRecord[]>(initialVenues);
   const [query, setQuery] = useState("");
   const [venueFilter, setVenueFilter] = useState("all");
@@ -72,11 +88,17 @@ export function AdminDashboard({
   const [venueFormSlots, setVenueFormSlots] = useState<string[]>([presetSlotOptions[0]!]);
   const [venueCustomSlot, setVenueCustomSlot] = useState("");
   const [editingRegId, setEditingRegId] = useState<string | null>(null);
-  const [editRegForm, setEditRegForm] = useState({ name: "", contact: "", email: "", venue: "", timeSlot: "" });
+  const [editRegForm, setEditRegForm] = useState({
+    name: "",
+    contact: "",
+    email: "",
+    venue: "",
+    timeSlot: "",
+  });
   const [busy, setBusy] = useState(false);
-  const todayIso = new Date().toLocaleDateString("en-CA");
+  const todayIsoDate = todayIso();
 
-  const filtered = registrations.filter(item => {
+  const filtered = registrations.filter((item) => {
     const matchesVenue = venueFilter === "all" || item.venue === venueFilter;
     const q = query.trim().toLowerCase();
     const matchesQuery =
@@ -88,11 +110,11 @@ export function AdminDashboard({
     return matchesVenue && matchesQuery;
   });
 
-  const confirmedCount = registrations.filter(r => r.status === "confirmed").length;
-  const pendingCount = registrations.filter(r => r.status === "demo-pending").length;
+  const confirmedCount = registrations.filter((r) => r.status === "confirmed").length;
+  const pendingCount = registrations.filter((r) => r.status === "demo-pending").length;
   const totalSlots = venues.reduce((sum, v) => sum + v.slots.length, 0);
 
-  async function refresh() {
+  const refresh = withErrorToast(async () => {
     setBusy(true);
     try {
       const fresh = await getDashboardData();
@@ -102,21 +124,26 @@ export function AdminDashboard({
     } finally {
       setBusy(false);
     }
-  }
+  });
 
-  async function handleStatus(id: string, status: RegistrationStatus) {
+  const handleLogout = withErrorToast(async () => {
+    await adminLogout();
+    await router.invalidate();
+  });
+
+  const handleStatus = withErrorToast(async (id: string, status: RegistrationStatus) => {
     const updated = await updateRegistrationStatus({ data: { id, status } });
     setRegistrations(updated);
     toast.success(`Registration ${id} marked as ${status}.`);
-  }
+  });
 
-  async function handleDelete(id: string) {
+  const handleDelete = withErrorToast(async (id: string) => {
     const updated = await deleteRegistration({ data: { id } });
     setRegistrations(updated);
     toast.info(`Removed registration ${id}.`);
-  }
+  });
 
-  async function handleAddSlot(event: React.FormEvent<HTMLFormElement>) {
+  const handleAddSlot = withErrorToast(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!newSlotText.trim() || !newSlotVenue) {
       toast.error("Choose a venue and enter a time slot.");
@@ -124,12 +151,9 @@ export function AdminDashboard({
     }
     const updated = await addVenueTimeSlot({ data: { venueId: newSlotVenue, slot: newSlotText } });
     setVenues(updated);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("tcj-venues", JSON.stringify(updated));
-    }
     setNewSlotText("");
     toast.success("Added new time slot.");
-  }
+  });
 
   function openAddVenueModal() {
     setEditingVenueId(null);
@@ -154,18 +178,23 @@ export function AdminDashboard({
   }
 
   function toggleVenueModalSlot(slot: string) {
-    setVenueFormSlots(prev => (prev.includes(slot) ? prev.filter(s => s !== slot) : [...prev, slot]));
+    setVenueFormSlots((prev) =>
+      prev.includes(slot) ? prev.filter((s) => s !== slot) : [...prev, slot],
+    );
   }
 
-  async function handleSaveVenueModal(event: React.FormEvent<HTMLFormElement>) {
+  const handleSaveVenueModal = withErrorToast(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const combinedSlots = [...venueFormSlots, ...(venueCustomSlot.trim() ? [venueCustomSlot.trim()] : [])];
+    const combinedSlots = [
+      ...venueFormSlots,
+      ...(venueCustomSlot.trim() ? [venueCustomSlot.trim()] : []),
+    ];
     const parsedAmount = Number(venueFormAmount);
     if (!venueFormDate.trim()) {
       toast.error("Please select a date.");
       return;
     }
-    if (venueFormDate < todayIso) {
+    if (venueFormDate < todayIsoDate) {
       toast.error("Past dates cannot be selected.");
       return;
     }
@@ -199,9 +228,6 @@ export function AdminDashboard({
       });
       setVenues(res.venues);
       setRegistrations(res.registrations);
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem("tcj-venues", JSON.stringify(res.venues));
-      }
       toast.success("Venue updated.");
     } else {
       const updated = await addVenue({
@@ -214,24 +240,18 @@ export function AdminDashboard({
         },
       });
       setVenues(updated);
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem("tcj-venues", JSON.stringify(updated));
-      }
       if (!newSlotVenue && updated[0]) setNewSlotVenue(updated[0].id);
       toast.success("New venue added.");
     }
     setVenueModalOpen(false);
-  }
+  });
 
-  async function handleDeleteVenue(id: string) {
+  const handleDeleteVenue = withErrorToast(async (id: string) => {
     const updated = await deleteVenue({ data: { id } });
     setVenues(updated);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("tcj-venues", JSON.stringify(updated));
-    }
     if (editingVenueId === id) setEditingVenueId(null);
     toast.info("Venue removed.");
-  }
+  });
 
   function startEditReg(item: AdminRegistrationRecord) {
     setEditingRegId(item.id);
@@ -244,7 +264,7 @@ export function AdminDashboard({
     });
   }
 
-  async function handleSaveRegEdit(id: string) {
+  const handleSaveRegEdit = withErrorToast(async (id: string) => {
     if (!editRegForm.name.trim() || !editRegForm.contact.trim() || !editRegForm.email.trim()) {
       toast.error("Name, contact, and email are required.");
       return;
@@ -253,7 +273,7 @@ export function AdminDashboard({
     setRegistrations(updated);
     setEditingRegId(null);
     toast.success(`Updated registration ${id}.`);
-  }
+  });
 
   const navItems: { id: PortalTab; label: string; icon: typeof LayoutDashboard }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -307,6 +327,14 @@ export function AdminDashboard({
               <ArrowLeft size={14} /> Back to Website
             </Link>
           </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full rounded-full text-white"
+            onClick={handleLogout}
+          >
+            <LogOut size={14} /> Sign out
+          </Button>
         </div>
       </aside>
 
@@ -317,7 +345,13 @@ export function AdminDashboard({
             <p>Studio operations, registrations &amp; slot scheduling</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ivory" size="sm" className="rounded-full" onClick={refresh} disabled={busy}>
+            <Button
+              variant="ivory"
+              size="sm"
+              className="rounded-full"
+              onClick={refresh}
+              disabled={busy}
+            >
               <RefreshCw size={14} className={busy ? "animate-spin" : ""} /> Refresh
             </Button>
           </div>
@@ -358,12 +392,16 @@ export function AdminDashboard({
                       type="search"
                       placeholder="Search name, email, contact, ID…"
                       value={query}
-                      onChange={e => setQuery(e.target.value)}
+                      onChange={(e) => setQuery(e.target.value)}
                     />
                   </div>
-                  <select value={venueFilter} onChange={e => setVenueFilter(e.target.value)} aria-label="Filter by venue">
+                  <select
+                    value={venueFilter}
+                    onChange={(e) => setVenueFilter(e.target.value)}
+                    aria-label="Filter by venue"
+                  >
                     <option value="all">All Venues</option>
-                    {venues.map(v => (
+                    {venues.map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.name}
                       </option>
@@ -389,13 +427,14 @@ export function AdminDashboard({
                     {filtered.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="text-center py-8 text-muted-foreground">
-                          No registrations yet. New submissions from the workshop form will appear here.
+                          No registrations yet. New submissions from the workshop form will appear
+                          here.
                         </td>
                       </tr>
                     ) : (
-                      filtered.map(item => {
+                      filtered.map((item) => {
                         const isEditing = editingRegId === item.id;
-                        const regVenue = venues.find(v => v.id === editRegForm.venue);
+                        const regVenue = venues.find((v) => v.id === editRegForm.venue);
                         return (
                           <tr key={item.id}>
                             <td className="font-mono text-xs">{item.id}</td>
@@ -405,7 +444,9 @@ export function AdminDashboard({
                                   type="text"
                                   className="admin-inline-input"
                                   value={editRegForm.name}
-                                  onChange={e => setEditRegForm(p => ({ ...p, name: e.target.value }))}
+                                  onChange={(e) =>
+                                    setEditRegForm((p) => ({ ...p, name: e.target.value }))
+                                  }
                                 />
                               ) : (
                                 <strong>{item.name}</strong>
@@ -418,13 +459,17 @@ export function AdminDashboard({
                                     type="tel"
                                     className="admin-inline-input"
                                     value={editRegForm.contact}
-                                    onChange={e => setEditRegForm(p => ({ ...p, contact: e.target.value }))}
+                                    onChange={(e) =>
+                                      setEditRegForm((p) => ({ ...p, contact: e.target.value }))
+                                    }
                                   />
                                   <input
                                     type="email"
                                     className="admin-inline-input"
                                     value={editRegForm.email}
-                                    onChange={e => setEditRegForm(p => ({ ...p, email: e.target.value }))}
+                                    onChange={(e) =>
+                                      setEditRegForm((p) => ({ ...p, email: e.target.value }))
+                                    }
                                   />
                                 </div>
                               ) : (
@@ -439,16 +484,16 @@ export function AdminDashboard({
                                 <select
                                   className="admin-inline-input"
                                   value={editRegForm.venue}
-                                  onChange={e => {
-                                    const nextVenue = venues.find(v => v.id === e.target.value);
-                                    setEditRegForm(p => ({
+                                  onChange={(e) => {
+                                    const nextVenue = venues.find((v) => v.id === e.target.value);
+                                    setEditRegForm((p) => ({
                                       ...p,
                                       venue: e.target.value,
                                       timeSlot: nextVenue?.slots[0] ?? "",
                                     }));
                                   }}
                                 >
-                                  {venues.map(v => (
+                                  {venues.map((v) => (
                                     <option key={v.id} value={v.id}>
                                       {v.name}
                                     </option>
@@ -463,9 +508,11 @@ export function AdminDashboard({
                                 <select
                                   className="admin-inline-input"
                                   value={editRegForm.timeSlot}
-                                  onChange={e => setEditRegForm(p => ({ ...p, timeSlot: e.target.value }))}
+                                  onChange={(e) =>
+                                    setEditRegForm((p) => ({ ...p, timeSlot: e.target.value }))
+                                  }
                                 >
-                                  {(regVenue?.slots ?? [editRegForm.timeSlot]).map(s => (
+                                  {(regVenue?.slots ?? [editRegForm.timeSlot]).map((s) => (
                                     <option key={s} value={s}>
                                       {s}
                                     </option>
@@ -569,8 +616,12 @@ export function AdminDashboard({
                 <div className="flex flex-wrap items-center gap-2">
                   {venues.length > 0 && (
                     <form className="admin-slot-form" onSubmit={handleAddSlot}>
-                      <select value={newSlotVenue} onChange={e => setNewSlotVenue(e.target.value)} aria-label="Select venue">
-                        {venues.map(v => (
+                      <select
+                        value={newSlotVenue}
+                        onChange={(e) => setNewSlotVenue(e.target.value)}
+                        aria-label="Select venue"
+                      >
+                        {venues.map((v) => (
                           <option key={v.id} value={v.id}>
                             {v.name}
                           </option>
@@ -580,7 +631,7 @@ export function AdminDashboard({
                         type="text"
                         placeholder="Add slot (e.g. 6:00 PM – 8:30 PM)"
                         value={newSlotText}
-                        onChange={e => setNewSlotText(e.target.value)}
+                        onChange={(e) => setNewSlotText(e.target.value)}
                       />
                       <Button type="submit" variant="ivory" size="sm" className="rounded-full">
                         <Plus size={14} /> Add Slot
@@ -601,11 +652,12 @@ export function AdminDashboard({
 
               {venues.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-4">
-                  No venues added yet. Click <strong>+ Add Venue</strong> above to add a date, location, venue, amount, and time slots.
+                  No venues added yet. Click <strong>+ Add Venue</strong> above to add a date,
+                  location, venue, amount, and time slots.
                 </p>
               ) : (
                 <div className="admin-venues-grid">
-                  {venues.map(v => (
+                  {venues.map((v) => (
                     <div className="admin-venue-card" key={v.id}>
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -648,7 +700,7 @@ export function AdminDashboard({
                         </div>
                       </div>
                       <div className="slot-options mt-3">
-                        {v.slots.map(slot => (
+                        {v.slots.map((slot) => (
                           <span className="slot-chip" key={slot}>
                             {slot}
                           </span>
@@ -671,7 +723,7 @@ export function AdminDashboard({
           aria-labelledby="venue-modal-title"
           onClick={() => setVenueModalOpen(false)}
         >
-          <div className="admin-modal-card" onClick={e => e.stopPropagation()}>
+          <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-head">
               <div>
                 <h2 id="venue-modal-title">{editingVenueId ? "Edit Venue" : "Add New Venue"}</h2>
@@ -695,9 +747,9 @@ export function AdminDashboard({
                   <input
                     id="modal-venue-date"
                     type="date"
-                    min={todayIso}
+                    min={todayIsoDate}
                     value={venueFormDate}
-                    onChange={e => setVenueFormDate(e.target.value)}
+                    onChange={(e) => setVenueFormDate(e.target.value)}
                   />
                 </div>
                 <div className="field">
@@ -707,7 +759,7 @@ export function AdminDashboard({
                     type="text"
                     placeholder="e.g. Hyderabad"
                     value={venueFormLocation}
-                    onChange={e => setVenueFormLocation(e.target.value)}
+                    onChange={(e) => setVenueFormLocation(e.target.value)}
                   />
                 </div>
                 <div className="field">
@@ -717,7 +769,7 @@ export function AdminDashboard({
                     type="text"
                     placeholder="e.g. Jubilee Hills Studio"
                     value={venueFormName}
-                    onChange={e => setVenueFormName(e.target.value)}
+                    onChange={(e) => setVenueFormName(e.target.value)}
                   />
                 </div>
                 <div className="field">
@@ -728,13 +780,13 @@ export function AdminDashboard({
                     min={1}
                     placeholder="1499"
                     value={venueFormAmount}
-                    onChange={e => setVenueFormAmount(e.target.value)}
+                    onChange={(e) => setVenueFormAmount(e.target.value)}
                   />
                 </div>
                 <div className="field wide">
                   <label>Time Slots *</label>
                   <div className="slot-options">
-                    {Array.from(new Set([...presetSlotOptions, ...venueFormSlots])).map(slot => {
+                    {Array.from(new Set([...presetSlotOptions, ...venueFormSlots])).map((slot) => {
                       const active = venueFormSlots.includes(slot);
                       return (
                         <Button
@@ -760,7 +812,7 @@ export function AdminDashboard({
                     type="text"
                     placeholder="e.g. 5:30 PM – 8:00 PM"
                     value={venueCustomSlot}
-                    onChange={e => setVenueCustomSlot(e.target.value)}
+                    onChange={(e) => setVenueCustomSlot(e.target.value)}
                   />
                 </div>
               </div>

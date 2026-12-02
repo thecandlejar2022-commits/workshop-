@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Droplets, Flame, Gift, Mail, MapPin, Phone, Sparkles } from "lucide-react";
-import { getDashboardData } from "@backend";
+import { getPublicVenues } from "@backend";
 import { Collections, Eyebrow } from "@/components/candle-sections";
 import { Button } from "@/components/ui/button";
 import { QuickRegisterSection } from "@frontend/components/QuickRegisterSection";
@@ -9,7 +9,7 @@ import { images } from "@/lib/candle-images";
 import { pageHead } from "@/lib/workshop";
 
 export const Route = createFileRoute("/")({
-  loader: () => getDashboardData(),
+  loader: async () => ({ venues: await getPublicVenues() }),
   head: () =>
     pageHead(
       "Handmade Candles, Beautiful Moments",

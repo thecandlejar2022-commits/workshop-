@@ -1,4 +1,4 @@
-import { type QuickRegistration, workshopVenues } from "@/lib/workshop";
+import type { QuickRegistration } from "@/lib/workshop";
 
 export type RegistrationStatus = "demo-pending" | "confirmed" | "cancelled";
 
@@ -17,29 +17,3 @@ export type VenueRecord = {
   amount: number;
   slots: string[];
 };
-
-export type AdminStore = {
-  registrations: AdminRegistrationRecord[];
-  venues: VenueRecord[];
-};
-
-declare global {
-  var __tcjAdminStore: AdminStore | undefined;
-}
-
-export function getAdminStore(): AdminStore {
-  if (!globalThis.__tcjAdminStore) {
-    globalThis.__tcjAdminStore = {
-      venues: workshopVenues.map(v => ({
-        id: v.id,
-        name: v.name,
-        location: "",
-        date: "",
-        amount: 1499,
-        slots: [...v.slots],
-      })),
-      registrations: [],
-    };
-  }
-  return globalThis.__tcjAdminStore;
-}
