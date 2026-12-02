@@ -156,7 +156,7 @@ function Index() {
           </p>
           <div className="hive-involved-grid">
             <article className="hive-involved-card">
-              <img src={images.holidaySculpted} alt="Sculpted holiday and studio candle collection" loading="lazy" />
+              <img src={images.workshopCreative} alt="Artisan hands pouring soy wax at THE CANDLE JAR workshop studio" loading="lazy" />
               <span className="hive-involved-tag">WORKSHOPS</span>
               <h3>Hands-on candle making studio</h3>
               <p>An intimate environment to slow down, blend fragrances, and pour your own handmade candle.</p>
@@ -165,7 +165,7 @@ function Index() {
               </Button>
             </article>
             <article className="hive-involved-card">
-              <img src={images.teddyGift} alt="Ribboned teddy bear gift candles" loading="lazy" />
+              <img src={images.giftsCreative} alt="Luxury handmade candle gift box with sage ribbon and eucalyptus" loading="lazy" />
               <span className="hive-involved-tag">GIFT COLLECTIONS</span>
               <h3>Thoughtful gifts with a warm glow</h3>
               <p>Curated handmade candle gifts wrapped with love for birthdays, celebrations, and home.</p>

@@ -28,7 +28,7 @@ export function Collections() {
                 title={item.title}
                 className="collection-round-card"
               >
-                <img src={item.image} alt={item.title} loading="lazy" />
+                <img src={item.image} alt={item.title} loading="lazy" style={{ objectPosition: item.position ?? "center" }} />
               </Link>
             ))}
           </div>

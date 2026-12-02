@@ -106,8 +106,8 @@ export function QuickRegisterSection({ initialVenues = [] }: { initialVenues?: V
               <Eyebrow>RESERVE YOUR SPOT</Eyebrow>
               <h2 className="hive-section-title plum">register for the workshop</h2>
               <p>
-                Pick your preferred studio location to view its available time slots. Session fee is{" "}
-                <strong>{money(workshop.fee)}</strong> per person with all materials included.
+                Pick your preferred studio location to view its available time slots and session details. All
+                materials are included.
               </p>
               <div className="demo-note">
                 This is a static demo form. Details are stored only in this browser tab and do not create a real
