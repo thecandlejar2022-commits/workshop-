@@ -4,10 +4,11 @@ import path from "node:path";
 import type { Database as SqlJsDatabase } from "sql.js";
 import sqliteSchema from "./schema.sql?raw";
 import mysqlSchema from "./schema.mysql.sql?raw";
+import { getDbConfig, isMySqlConfigured } from "./config";
 
 /**
  * Database access with two backends:
- * - MySQL / MariaDB when DB_NAME (or DATABASE_URL) is set — use this in production (e.g. Hostinger).
+ * - MySQL / MariaDB when a MySQL user (or DATABASE_URL) is configured (see config.ts) — use this in production (e.g. Hostinger).
  * - SQLite file via sql.js otherwise — handy for local development.
  * Tables are created automatically on first use in both cases.
  * All SQL in the app is written to run on both (plain `?` placeholders, no dialect-specific functions).
@@ -22,10 +23,6 @@ export type Db = {
 
 declare global {
   var __tcjDbPromise: Promise<Db> | undefined;
-}
-
-function isMySqlConfigured(): boolean {
-  return Boolean(process.env["DATABASE_URL"] || process.env["DB_NAME"]);
 }
 
 /** Splits a schema file into single statements (comments removed). */
@@ -43,15 +40,16 @@ function splitStatements(sql: string): string[] {
 
 async function createMySqlDb(): Promise<Db> {
   const mysql = await import("mysql2/promise");
-  const url = process.env["DATABASE_URL"];
+  const config = getDbConfig();
+  const url = config.url;
   const pool = url
     ? mysql.createPool({ uri: url, connectionLimit: 5, charset: "utf8mb4" })
     : mysql.createPool({
-        host: process.env["DB_HOST"] || "localhost",
-        port: Number(process.env["DB_PORT"] || 3306),
-        user: process.env["DB_USER"] ?? "",
-        password: process.env["DB_PASSWORD"] ?? "",
-        database: process.env["DB_NAME"] ?? "",
+        host: config.host,
+        port: config.port,
+        user: config.user,
+        password: config.password,
+        database: config.database,
         connectionLimit: 5,
         charset: "utf8mb4",
       });
@@ -87,7 +85,7 @@ function locateSqlJsFile(file: string): string {
 
 async function createSqliteDb(): Promise<Db> {
   const { default: initSqlJs } = await import("sql.js");
-  const dbPath = path.resolve(process.cwd(), process.env["DB_PATH"] || "backend/candlejar.db");
+  const dbPath = path.resolve(process.cwd(), getDbConfig().sqlitePath);
   const SQL = await initSqlJs({ locateFile: locateSqlJsFile });
   const existing = fs.existsSync(dbPath) ? fs.readFileSync(dbPath) : undefined;
   const db: SqlJsDatabase = existing ? new SQL.Database(existing) : new SQL.Database();
