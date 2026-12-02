@@ -6,7 +6,21 @@ import { PageIntro } from "@/components/candle-sections";
 import { images } from "@/lib/candle-images";
 import { pageHead } from "@/lib/workshop";
 const categories = ["All", "Scented", "Decorative", "Jar Candles", "Gifts", "Workshop"];
-const photos = [{ src: images.scented, title: "A quiet botanical glow", category: "Scented" }, { src: images.hero, title: "The everyday ritual", category: "Jar Candles" }, { src: images.decorative, title: "Sculpted to be beautiful", category: "Decorative" }, { src: images.making, title: "A little handmade magic", category: "Workshop" }, { src: images.gift, title: "Wrapped with love", category: "Gifts" }];
+const photos = [
+  { src: images.scented, title: "A quiet botanical glow", category: "Scented" },
+  { src: images.hero, title: "The everyday ritual", category: "Jar Candles" },
+  { src: images.decorative, title: "Sculpted to be beautiful", category: "Decorative" },
+  { src: images.making, title: "A little handmade magic", category: "Workshop" },
+  { src: images.gift, title: "Wrapped with love", category: "Gifts" },
+  { src: images.lotusPond, title: "Lotus pond botanical tray", category: "Decorative" },
+  { src: images.terracottaFloral, title: "Terracotta floral & gold-leaf bowl", category: "Decorative" },
+  { src: images.holidaySculpted, title: "Festive holiday sculpted trio", category: "Decorative" },
+  { src: images.teddyGift, title: "Ribboned teddy bear gift candles", category: "Gifts" },
+  { src: images.archSculpture, title: "Classical arch sculpted candle", category: "Decorative" },
+  { src: images.floralPetals, title: "Colorful floral petal candles", category: "Scented" },
+  { src: images.creamTeddy, title: "Cream teddy bear ribbon candle", category: "Gifts" },
+  { src: images.heartRoses, title: "Heart-shaped rose candles", category: "Gifts" },
+];
 export const Route = createFileRoute("/gallery")({ validateSearch: (search: Record<string, unknown>): { category?: string } => typeof search["category"] === "string" ? { category: search["category"] } : {}, head: () => pageHead("The Candle Collection", "Explore scented candles, sculptural designs, luxury jars, candle gift collections, and workshop moments."), component: Gallery });
 function Gallery() {
   const { category: requested = "All" } = Route.useSearch();

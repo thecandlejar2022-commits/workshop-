@@ -7,10 +7,15 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
-    setupFiles: ["./src/test/setup.ts"],
-    include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    setupFiles: ["./tests/setup.ts"],
+    include: ["tests/**/*.{test,spec}.{ts,tsx}", "src/**/*.{test,spec}.{ts,tsx}"],
   },
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
+    alias: {
+      "@backend": path.resolve(__dirname, "./backend"),
+      "@frontend": path.resolve(__dirname, "./frontend"),
+      "@assets": path.resolve(__dirname, "./assets"),
+      "@": path.resolve(__dirname, "./src"),
+    },
   },
 });

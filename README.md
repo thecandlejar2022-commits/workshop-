@@ -1,24 +1,13 @@
-# Screenshot Perfect
+# THE CANDLE JAR — Handmade Candles & Workshop
 
-Implement exactly the screenshot and nothing else
+A TanStack Start web application for **THE CANDLE JAR**, featuring handcrafted botanical candle collections, a filterable gallery, workshop registration with venue-based time slots, and an Admin Dashboard.
 
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/3c8faf50-d934-4d5c-af92-a976bf0450e9).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+## Tech Stack
+- **Frontend:** React 19, TanStack Router & Start, Tailwind CSS v4
+- **Backend:** TanStack Start server functions (`src/backend/`)
 
 ## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+```bash
+npm install
 npm run dev
 ```

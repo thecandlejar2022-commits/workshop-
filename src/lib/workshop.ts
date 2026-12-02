@@ -7,6 +7,17 @@ export const workshop = {
   venue: "Venue to be announced",
   sample: true,
 };
+export const workshopVenues: readonly { id: string; name: string; slots: readonly string[] }[] = [];
+export type QuickRegistration = { name: string; contact: string; email: string; venue: string; timeSlot: string };
+export function validateQuickRegistration(data: QuickRegistration): Partial<Record<keyof QuickRegistration, string>> {
+  const errors: Partial<Record<keyof QuickRegistration, string>> = {};
+  if (!data.name.trim()) errors.name = "Please enter your name.";
+  if (!/^[6-9]\d{9}$/.test(data.contact.trim())) errors.contact = "Enter a valid 10-digit contact number.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) errors.email = "Please enter a valid email address.";
+  if (!data.venue) errors.venue = "Please select a venue location.";
+  if (!data.timeSlot) errors.timeSlot = "Please select a time slot for this venue.";
+  return errors;
+}
 export const money = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
 export const prettyDate = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
 export type Registration = {
@@ -27,6 +38,38 @@ export function validateRegistration(data: Registration): Partial<Record<keyof R
   return errors;
 }
 export const totalPrice = (participants: number, fee = workshop.fee) => Number.isInteger(participants) && participants > 0 ? participants * fee : 0;
+export type UpiApp = "PhonePe" | "Google Pay" | "Paytm";
+export function upiDeepLink(app: UpiApp, amount: number, note = workshop.name): string {
+  const params = new URLSearchParams({
+    pa: "thecandlejar@upi",
+    pn: "THE CANDLE JAR",
+    am: String(amount),
+    cu: "INR",
+    tn: note,
+  }).toString();
+  if (app === "PhonePe") return `phonepe://pay?${params}`;
+  if (app === "Google Pay") return `tez://upi/pay?${params}`;
+  return `paytmmp://pay?${params}`;
+}
+export function todayDateStamp(date = new Date()): string {
+  return date.toLocaleDateString("en-CA").replace(/-/g, "");
+}
+export function formatRegistrationId(sequence: number, date = new Date()): string {
+  return `CJ${todayDateStamp(date)}${String(Math.max(1, sequence)).padStart(3, "0")}`;
+}
 export type DemoResult = { id: string; status: "demo-success"; amountPaid: 0 };
-export function createDemoResult(): DemoResult { return { id: `DEMO-TCJ-${Date.now().toString(36).toUpperCase()}`, status: "demo-success", amountPaid: 0 }; }
+export function createDemoResult(): DemoResult {
+  const stamp = todayDateStamp();
+  let nextSeq = 1;
+  if (typeof window !== "undefined") {
+    try {
+      const key = `tcj-seq-${stamp}`;
+      nextSeq = Number(window.sessionStorage.getItem(key) || "0") + 1;
+      window.sessionStorage.setItem(key, String(nextSeq));
+    } catch {
+      nextSeq = 1;
+    }
+  }
+  return { id: formatRegistrationId(nextSeq), status: "demo-success", amountPaid: 0 };
+}
 export const pageHead = (title: string, description: string) => ({ meta: [{ title: `${title} | THE CANDLE JAR` }, { name: "description", content: description }, { property: "og:title", content: `${title} | THE CANDLE JAR` }, { property: "og:description", content: description }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] });
