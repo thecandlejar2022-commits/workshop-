@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 
-const DB_PATH = path.resolve(process.cwd(), "backend", "candlejar.db");
+const DB_PATH = path.resolve(process.cwd(), process.env["DB_PATH"] || "backend/candlejar.db");
 const SCHEMA_PATH = path.resolve(process.cwd(), "backend", "schema.sql");
 
 declare global {

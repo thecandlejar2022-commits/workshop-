@@ -40,8 +40,9 @@ export function validateRegistration(data: Registration): Partial<Record<keyof R
 export const totalPrice = (participants: number, fee = workshop.fee) => Number.isInteger(participants) && participants > 0 ? participants * fee : 0;
 export type UpiApp = "PhonePe" | "Google Pay" | "Paytm";
 export function upiDeepLink(app: UpiApp, amount: number, note = workshop.name): string {
+  const vpa = (import.meta.env["VITE_UPI_VPA"] as string | undefined) || "thecandlejar@upi";
   const params = new URLSearchParams({
-    pa: "thecandlejar@upi",
+    pa: vpa,
     pn: "THE CANDLE JAR",
     am: String(amount),
     cu: "INR",
