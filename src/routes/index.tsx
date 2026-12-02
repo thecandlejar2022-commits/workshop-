@@ -1,23 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
-export const Route = createFileRoute("/")({
-  component: Index,
-});
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, Leaf, Heart } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Collections, Eyebrow, StorySection, ValuesStrip, WorkshopSection } from "@/components/candle-sections";
+import { images } from "@/lib/candle-images";
+import { pageHead } from "@/lib/workshop";
+export const Route = createFileRoute("/")({ head: () => pageHead("Handmade Candles, Beautiful Moments", "Discover premium handcrafted candles, botanical fragrances, thoughtful gifts, and hands-on candle-making workshops at THE CANDLE JAR."), component: Index });
+function Index() { return <><section className="hero"><img className="hero-photo" src={images.hero} alt="A glowing sage jar candle, ivory pillar and glass candle arranged with natural botanicals" fetchPriority="high" /><div className="page-width hero-content reveal"><Eyebrow>HANDCRAFTED WITH LOVE</Eyebrow><h1>Light Up Your<br />Moments with<br /><em>Handmade Elegance.</em></h1><p className="hero-copy">Discover the beauty of handcrafted candles, thoughtfully designed to bring warmth, fragrance and elegance into every space.</p><div className="hero-actions"><Button variant="candle" size="editorial" asChild><Link to="/gallery" search={{ category: "All" }}>Explore Our Collection <ArrowRight /></Link></Button><Button variant="ivory" size="editorial" asChild><Link to="/workshop">Join Our Workshop <ArrowRight /></Link></Button></div><div className="hero-note"><Leaf size={14} strokeWidth={1.5} /> Nature-inspired <span className="dot" /><Heart size={13} strokeWidth={1.5} /> Lovingly handmade <span className="dot" /> Beautifully you</div></div><div className="photo-note">Small batches. Endless warmth.</div></section><Collections /><ValuesStrip /><StorySection /><WorkshopSection /></>; }

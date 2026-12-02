@@ -9,6 +9,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        candle: "bg-primary text-primary-foreground hover:bg-primary/80 rounded-[4px] shadow-none text-xs font-semibold",
+        botanical: "bg-sage-dark text-background hover:bg-sage-dark/90 rounded-[4px] shadow-none text-xs font-semibold",
+        soft: "bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-[4px] shadow-none text-xs",
+        ivory: "border border-border bg-background/65 text-foreground hover:bg-background rounded-[4px] shadow-none text-xs",
         default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
@@ -18,6 +22,7 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
+        editorial: "h-12 px-6 py-3",
         default: "h-9 px-4 py-2",
         sm: "h-8 rounded-md px-3 text-xs",
         lg: "h-10 rounded-md px-8",
